@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgis/postgis:18-master
+    container_name: vern_postgres
+    restart: always
+    environment:
+      - POSTGRES_PASSWORD=${MAPDB_PASSWORD}
+      - POSTGRES_DB=${MAPDB_DATABASE}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+      - ./seed_data:/tmp/seed_data:ro
+    env_file:
+          - ../../.env
+volumes:
+  postgres_data:

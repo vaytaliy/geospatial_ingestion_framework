@@ -1,0 +1,4 @@
+docker/db/seed_data/*.csv
+venv
+.env
+__pycache__

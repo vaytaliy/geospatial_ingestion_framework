@@ -1,0 +1,19 @@
+{"mapillary": 
+    {
+        "api_settings": {
+            "base_url": "https://graph.mapillary.com",
+            "limit": 100,
+            "image_metadata": [
+                "id",
+                "captured_at",
+                "is_pano",
+                "width",
+                "height",
+                "geometry"
+            ]
+        }
+    },
+    "map_db": {
+        
+    }
+}
