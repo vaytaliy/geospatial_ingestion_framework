@@ -1,10 +1,13 @@
 import asyncio
 import asyncpg
+import csv
+import json
 from datetime import datetime
 from typing import Callable
 from enum import Enum
 from config_manager import Config, Secrets
 from datetime import timedelta
+from dataclasses import dataclass
 
 class PartitionType(Enum):
     DATERANGE = 1
@@ -77,7 +80,7 @@ async def ensure_partition_exists(
 async def ingest_partitioned(
     db_config: dict,
     target_table: str,
-    batch_data: list[dict], 
+    data: list[dict], 
     part_columns: list[PartitionColumn], 
     apply_formatting_fn: Callable[[dict], None], 
     columns_fn: Callable[[dict], tuple],
@@ -91,7 +94,7 @@ async def ingest_partitioned(
         # Extract column names from the class instances
         part_keys = [pc.name for pc in part_columns]
 
-        for item in batch_data:
+        for item in data:
             if apply_formatting_fn: 
                 apply_formatting_fn(item)
 
@@ -111,69 +114,101 @@ async def ingest_partitioned(
     finally:
         await conn.close()
 
+
+def load_csv_data(csv_path: str) -> list[dict]:
+    """Load CSV data into a list of dictionaries."""
+    data = []
+    with open(csv_path, mode='r', encoding='utf-8-sig') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            data.append(row)
+    return data
+
+
+def batch_generator(data: list[dict], batch_size: int):
+    """Yield successive batch_size chunks from data."""
+    for i in range(0, len(data), batch_size):
+        yield data[i:i + batch_size]
+
+
+@dataclass
+class IngestionConfig:
+    pass
+    #TODO ITER2 properties that are defined in json file
+
+
+class PgFileIngest:
+    #TODO ITER2 -
+    # Instantiation: 
+    #   OPTION1: 
+    #   provide path to json to parse IngestionConfig. 
+    #   OPTION2:
+    #   Manually provide IngestionConfig
+    #   Additional:
+    #   Pass db_config to have db connectivity
+    # Run 
+        pass
+
 # --- Example Usage ---
 if __name__ == "__main__":
-    sample_data = [
-        {
-            "id": "img_001",
-            "captured_at": "01/06/2025", # June 1st
-            "is_pano": True,
-            "width": 8192,
-            "height": 4096,
-            "camera_type": "spherical",
-            "compass_angle": 182.5,
-            "storage_path": "/mnt/data/img_001.jpg",
-            "geoname_id": 2950159, # Berlin
-            "lon": 13.4050,
-            "lat": 52.5200
-        }
-    ]
-    
-    def format(item: dict):
-        item['captured_at'] = datetime.strptime(item['captured_at'], '%d/%m/%Y')
-    
-    cm = Config().from_local_file('config.json')
-    sec = Secrets().from_local_file('.env')
+    # Load ingestion configuration
+    with open('ingestion.json', 'r') as f:
+        ingestion_configs = json.load(f)
 
-    db_config = cm.get_part("map_db")
-    # at = mapillary_config.get_part("auth", "access_token").get_value()
-    
+    # Load secrets
+    sec = Secrets().from_local_file('.env')
     db_config = {
         "user": sec.get_value('MAPDB_USER'),
-        "password":  sec.get_value('MAPDB_PASSWORD'),
+        "password": sec.get_value('MAPDB_PASSWORD'),
         "database": sec.get_value("MAPDB_DATABASE"),
-        "host":  sec.get_value("MAPDB_HOST")
+        "host": sec.get_value("MAPDB_HOST")
     }
 
-    (asyncio.run(
-        ingest_partitioned(
-            db_config = db_config,
-            target_table = 'street_images',
-            data=sample_data,
-            part_columns=[
-                PartitionColumn(name='captured_at', ptype=PartitionType.DATERANGE, granularity='month')
-            ], #what columns used in partitioning. types: 'daterange', 'list'
-            apply_formatting_fn=(lambda item:
-                datetime.strptime(item['captured_at'], '%d/%m/%Y') #perform some cleanup or logic to columns
-            ),            
-            columns=(lambda item:  #select columns
-                (
-                    item['id'],            
-                    item['captured_at'],   
-                    item['is_pano'],       
-                    item['width'],         
-                    item['height'],        
-                    item['camera_type'],   
-                    item['compass_angle'], 
-                    item['storage_path'],  
-                    item['geoname_id'],    
-                    # Convert Lon/Lat to PostGIS WKT format
-                    f"SRID=4326;POINT({item['lon']} {item['lat']})"              
-                    )
-                ),
-            output_columns=['id', 'captured_at', 'is_pano', 'width', 'height', 
-                'camera_type', 'compass_angle', 'storage_path', 'geoname_id', 'geom'
-                ] #this is final selection of cols, must be mapped 
+    # Process each ingestion config
+    for config in ingestion_configs:
+        csv_path = config['csv_path']
+        target_table = config['target_table']
+        batch_size = config.get('batch_size', 1000)
+        partition_config = config.get('partition', None)
+        column_mapping = config['column_mapping']
+        output_columns = config['output_columns']
+
+        # Build partition columns if specified
+        part_columns = []
+        if partition_config:
+            for part in partition_config:
+                ptype = PartitionType.DATERANGE if part['type'] == 'daterange' else PartitionType.LIST
+                granularity = part.get('granularity', 'quarter')
+                part_columns.append(PartitionColumn(name=part['column'], ptype=ptype, granularity=granularity))
+
+        # Load CSV data
+        data = load_csv_data(csv_path)
+
+        # Define formatting function: convert empty strings to None and parse dates
+        def apply_formatting_fn(item: dict):
+            for key, value in item.items():
+                if value == '':
+                    item[key] = None
+                elif key == 'modification_date' and value is not None:
+                    try:
+                        item[key] = datetime.strptime(value, '%d/%m/%Y').date()
+                    except ValueError:
+                        pass
+
+        # Define columns function based on column_mapping
+        def columns_fn(item: dict) -> tuple:
+            return tuple(item[col] for col in column_mapping)
+
+        # Ingest in batches
+        for batch in batch_generator(data, batch_size):
+            asyncio.run(
+                ingest_partitioned(
+                    db_config=db_config,
+                    target_table=target_table,
+                    data=batch,
+                    part_columns=part_columns,
+                    apply_formatting_fn=apply_formatting_fn,
+                    columns_fn=columns_fn,
+                    output_columns=output_columns
+                )
             )
-        )
-    )

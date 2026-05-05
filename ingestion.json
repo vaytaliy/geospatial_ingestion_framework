@@ -1,0 +1,95 @@
+[
+  {
+    "csv_path": "docker/db/seed_data/all_countries.csv",
+    "target_table": "all_countries",
+    "batch_size": 5000,
+    "partition": [
+      {
+        "column": "country_code",
+        "type": "list"
+      }
+    ],
+    "column_mapping": [
+      "geonameid",
+      "name",
+      "asciiname",
+      "alternatenames",
+      "latitude",
+      "longitude",
+      "feature_class",
+      "feature_code",
+      "country_code",
+      "cc2",
+      "admin1_code",
+      "admin2_code",
+      "admin3_code",
+      "admin4_code",
+      "population",
+      "elevation",
+      "dem",
+      "timezone",
+      "modification_date"
+    ],
+    "output_columns": [
+      "geonameid",
+      "name",
+      "asciiname",
+      "alternatenames",
+      "latitude",
+      "longitude",
+      "feature_class",
+      "feature_code",
+      "country_code",
+      "cc2",
+      "admin1_code",
+      "admin2_code",
+      "admin3_code",
+      "admin4_code",
+      "population",
+      "elevation",
+      "dem",
+      "timezone",
+      "modification_date"
+    ]
+  },
+  {
+    "csv_path": "docker/db/seed_data/country_info.csv",
+    "target_table": "country_info",
+    "batch_size": 100,
+    "partition": [],
+    "column_mapping": [
+      "iso",
+      "country",
+      "capital",
+      "area",
+      "population",
+      "continent"
+    ],
+    "output_columns": [
+      "iso",
+      "country",
+      "capital",
+      "area_sq_km",
+      "population",
+      "continent"
+    ]
+  },
+  {
+    "csv_path": "docker/db/seed_data/admin_codes_one.csv",
+    "target_table": "admin_codes_one",
+    "batch_size": 500,
+    "partition": [],
+    "column_mapping": [
+      "code",
+      "name",
+      "name_ascii",
+      "geonameid"
+    ],
+    "output_columns": [
+      "code",
+      "name",
+      "name_ascii",
+      "geonameid"
+    ]
+  }
+]
