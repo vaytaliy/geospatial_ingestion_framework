@@ -57,18 +57,3 @@ if __name__ == "__main__":
     mapillary_config = cm.get_part("mapillary")
     at = mapillary_config.get_part("auth", "access_token").get_value()
     print(sec.get_value('MAPILLARY_TOKEN')[1:3])
-    # # 1. Retrieve Secret from .env
-    # db_pass = cm.get_secret("DATABASE_PASSWORD")
-    # print(f"Secret Retrieved: {db_pass}")
-
-    # # 2. Retrieve Basic Config from .json
-    # app_name = cm.get_config("app_name")
-    # print(f"App Name: {app_name}")
-
-    # # 3. Retrieve Nested Config from .json
-    # is_debug = cm.get_nested_config("settings", "debug")
-    # print(f"Debug Mode: {is_debug}")
-    
-    # # Example of a missing key with a default
-    # timeout = cm.get_config("timeout", default=30)
-    # print(f"Timeout (defaulted): {timeout}")

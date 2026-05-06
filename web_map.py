@@ -111,5 +111,5 @@ if __name__ == "__main__":
 
     mapillary_config = conf.get_part("mapillary")
     at = mapillary_config.get_part("auth", "access_token").get_value()
-    print(res)
+    # print(res)
     # asyncio.run(fetch_metadata())

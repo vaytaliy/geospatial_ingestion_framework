@@ -75,6 +75,7 @@ CREATE TABLE street_images (
     country_code CHAR(10) NOT NULL, -- Added column to support composite FK
     geoname_id INTEGER,
     geom GEOMETRY(Point, 4326) NOT NULL,
+    
     PRIMARY KEY (id, captured_at, country_code),
 
     CONSTRAINT fk_town FOREIGN KEY (country_code, geoname_id) 
